@@ -2,8 +2,9 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
     root: 'src',
+    base: '/mapterhorn-contour/', // Base URL for GitHub Pages
     build: {
-        outDir: '../dist',
+        outDir: '../docs', // Output to docs folder
         emptyOutDir: true,
         minify: 'esbuild',
         cssMinify: true,
