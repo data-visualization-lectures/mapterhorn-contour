@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang='ja'>
+
+<head>
+    <meta charset="utf-8" />
+    <title>Mapterhorn 3D地形ビューワー</title>
+    <meta name="viewport" content="initial-scale=1,maximum-scale=1,user-scalable=no" />
+    <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+    <link href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css" rel="stylesheet" />
+    <script src="https://unpkg.com/maplibre-contour@0.0.5/dist/index.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #0a0e1a;
+            color: #e4e7eb;
+        }
+
+        #map {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 100%;
+        }
+
+        .control-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(12px);
+            border-radius: 16px;
+            padding: 24px;
+            min-width: 280px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4),
+                0 0 0 1px rgba(255, 255, 255, 0.1);
+            z-index: 1000;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .control-panel:hover {
+            box-shadow: 0 12px 48px rgba(0, 0, 0, 0.5),
+                0 0 0 1px rgba(255, 255, 255, 0.15);
+        }
+
+        .control-panel h2 {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 20px;
+            color: #f1f5f9;
+            letter-spacing: -0.02em;
+        }
+
+        .control-group {
+            margin-bottom: 20px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .control-group:last-child {
+            margin-bottom: 0;
+            padding-bottom: 0;
+            border-bottom: none;
+        }
+
+        .control-group label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 10px;
+            color: #cbd5e1;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .slider-container {
+            margin-bottom: 8px;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: linear-gradient(to right,
+                    hsl(220, 90%, 56%) 0%,
+                    hsl(220, 90%, 56%) 50%,
+                    rgba(255, 255, 255, 0.1) 50%,
+                    rgba(255, 255, 255, 0.1) 100%);
+            outline: none;
+            -webkit-appearance: none;
+            transition: all 0.2s;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, hsl(220, 90%, 66%), hsl(220, 90%, 56%));
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(59, 130, 246, 0.5);
+            transition: all 0.2s;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.1);
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.6);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, hsl(220, 90%, 66%), hsl(220, 90%, 56%));
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 2px 8px rgba(59, 130, 246, 0.5);
+            transition: all 0.2s;
+        }
+
+        input[type="range"]::-moz-range-thumb:hover {
+            transform: scale(1.1);
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.6);
+        }
+
+        .slider-value {
+            display: block;
+            font-size: 12px;
+            color: #94a3b8;
+            text-align: right;
+            margin-top: 4px;
+        }
+
+        .toggle-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .toggle-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 12px;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 8px;
+            transition: all 0.2s;
+        }
+
+        .toggle-item:hover {
+            background: rgba(255, 255, 255, 0.06);
+        }
+
+        .toggle-item span {
+            font-size: 14px;
+            color: #e4e7eb;
+            font-weight: 500;
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 44px;
+            height: 24px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .toggle-switch.active {
+            background: linear-gradient(135deg, hsl(220, 90%, 56%), hsl(220, 90%, 66%));
+        }
+
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 20px;
+            height: 20px;
+            background: white;
+            border-radius: 50%;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .toggle-switch.active::after {
+            transform: translateX(20px);
+        }
+
+        .button-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        button {
+            padding: 10px 16px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            color: #e4e7eb;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: 'Inter', sans-serif;
+        }
+
+        button:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(255, 255, 255, 0.2);
+            transform: translateY(-1px);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .fullscreen-btn {
+            grid-column: 1 / -1;
+            background: linear-gradient(135deg, hsl(220, 90%, 56%), hsl(220, 90%, 66%));
+            border: none;
+            color: white;
+        }
+
+        .fullscreen-btn:hover {
+            background: linear-gradient(135deg, hsl(220, 90%, 60%), hsl(220, 90%, 70%));
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
+        }
+
+        .info-panel {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(12px);
+            border-radius: 12px;
+            padding: 16px 20px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3),
+                0 0 0 1px rgba(255, 255, 255, 0.1);
+            z-index: 1000;
+            font-size: 12px;
+            color: #94a3b8;
+            max-width: 320px;
+        }
+
+        .info-panel strong {
+            color: #e4e7eb;
+            font-weight: 600;
+        }
+
+        .info-panel a {
+            color: hsl(220, 90%, 66%);
+            text-decoration: none;
+            transition: color 0.2s;
+        }
+
+        .info-panel a:hover {
+            color: hsl(220, 90%, 76%);
+            text-decoration: underline;
+        }
+
+        @media (max-width: 768px) {
+            .control-panel {
+                top: 10px;
+                right: 10px;
+                left: 10px;
+                min-width: auto;
+                padding: 20px;
+            }
+
+            .info-panel {
+                bottom: 10px;
+                left: 10px;
+                right: 10px;
+                max-width: none;
+            }
+        }
+
+        /* Loading animation */
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.5;
+            }
+        }
+
+        .loading {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="map"></div>
+
+    <div class="control-panel">
+        <h2>🗺️ 3D地形コントロール</h2>
+
+        <div class="control-group">
+            <label>地形の誇張度</label>
+            <div class="slider-container">
+                <input type="range" id="exaggeration" min="0.5" max="3" step="0.1" value="1.5">
+                <span class="slider-value" id="exaggeration-value">1.5x</span>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>レイヤー表示</label>
+            <div class="toggle-group">
+                <div class="toggle-item">
+                    <span>等高線</span>
+                    <div class="toggle-switch active" id="toggle-contours"></div>
+                </div>
+                <div class="toggle-item">
+                    <span>陰影起伏図</span>
+                    <div class="toggle-switch active" id="toggle-hillshade"></div>
+                </div>
+                <div class="toggle-item">
+                    <span>標高ラベル</span>
+                    <div class="toggle-switch active" id="toggle-labels"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>カメラ操作</label>
+            <div class="button-group">
+                <button id="reset-pitch">ピッチリセット</button>
+                <button id="reset-bearing">方位リセット</button>
+                <button class="fullscreen-btn" id="fullscreen">フルスクリーン</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="info-panel">
+        <strong>Mapterhorn 3D地形ビューワー</strong><br>
+        地形データ: <a href="https://mapterhorn.com" target="_blank">Mapterhorn</a><br>
+        マウスドラッグ: 回転 | Ctrl+ドラッグ: 傾斜 | スクロール: ズーム
+    </div>
+
+    <script type="text/javascript">
+        // Initialize Mapterhorn DEM source
+        const demSource = new mlcontour.DemSource({
+            url: 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp',
+            encoding: 'terrarium',
+            maxzoom: 12,
+            worker: true
+        });
+
+        demSource.setupMaplibre(maplibregl);
+
+        // Create map instance
+        const map = new maplibregl.Map({
+            container: 'map',
+            zoom: 14,
+            center: [139.7671, 35.6812], // Tokyo Station
+            pitch: 60,
+            bearing: 0,
+            maxPitch: 85,
+            style: {
+                version: 8,
+                glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
+                sources: {
+                    hillshadeSource: {
+                        type: 'raster-dem',
+                        tiles: [demSource.sharedDemProtocolUrl],
+                        encoding: 'terrarium',
+                        tileSize: 512,
+                        maxzoom: 17
+                    },
+                    contourSource: {
+                        type: 'vector',
+                        tiles: [
+                            demSource.contourProtocolUrl({
+                                thresholds: {
+                                    12: [100, 500],
+                                    14: [20, 100]
+                                },
+                                elevationKey: 'ele',
+                                levelKey: 'level',
+                                contourLayer: 'contours',
+                                buffer: 1,
+                                overzoom: 2,
+                            })
+                        ],
+                        maxzoom: 17
+                    }
+                },
+                layers: [
+                    {
+                        id: 'background',
+                        type: 'background',
+                        paint: {
+                            'background-color': '#1a1f2e'
+                        }
+                    },
+                    {
+                        id: 'hills',
+                        type: 'hillshade',
+                        source: 'hillshadeSource',
+                        paint: {
+                            'hillshade-method': 'igor',
+                            'hillshade-exaggeration': 0.25,
+                            'hillshade-highlight-color': 'rgb(255, 255, 240)',
+                            'hillshade-shadow-color': 'rgb(90, 100, 110)',
+                        }
+                    },
+                    {
+                        id: 'contours',
+                        type: 'line',
+                        source: 'contourSource',
+                        'source-layer': 'contours',
+                        paint: {
+                            'line-color': [
+                                'match',
+                                ['get', 'level'],
+                                1,
+                                'rgb(255, 200, 100)',
+                                'rgb(255, 220, 150)'
+                            ],
+                            'line-width': ['match', ['get', 'level'], 1, 1.5, 0.8],
+                            'line-opacity': 0.9
+                        },
+                    },
+                    {
+                        id: 'contour-text',
+                        type: 'symbol',
+                        source: 'contourSource',
+                        'source-layer': 'contours',
+                        filter: ['==', ['get', 'level'], 1],
+                        paint: {
+                            'text-color': 'rgb(255, 220, 120)',
+                            'text-halo-color': 'rgba(26, 31, 46, 0.9)',
+                            'text-halo-width': 2,
+                        },
+                        layout: {
+                            'symbol-placement': 'line',
+                            'text-size': 13,
+                            'text-field': ['concat', ['number-format', ['get', 'ele'], {},], 'm'],
+                            'text-font': ['Noto Sans Regular']
+                        }
+                    }
+                ],
+                terrain: {
+                    source: 'hillshadeSource',
+                    exaggeration: 1.5
+                }
+            },
+        });
+
+        // Add navigation controls
+        map.addControl(new maplibregl.NavigationControl({
+            visualizePitch: true
+        }), 'top-left');
+
+        // Control panel interactions
+        const exaggerationSlider = document.getElementById('exaggeration');
+        const exaggerationValue = document.getElementById('exaggeration-value');
+
+        exaggerationSlider.addEventListener('input', (e) => {
+            const value = parseFloat(e.target.value);
+            exaggerationValue.textContent = value.toFixed(1) + 'x';
+            map.setTerrain({
+                source: 'hillshadeSource',
+                exaggeration: value
+            });
+
+            // Update slider background
+            const percentage = ((value - 0.5) / 2.5) * 100;
+            e.target.style.background = `linear-gradient(to right, 
+                hsl(220, 90%, 56%) 0%, 
+                hsl(220, 90%, 56%) ${percentage}%, 
+                rgba(255, 255, 255, 0.1) ${percentage}%, 
+                rgba(255, 255, 255, 0.1) 100%)`;
+        });
+
+        // Toggle switches
+        function setupToggle(id, layerIds) {
+            const toggle = document.getElementById(id);
+            toggle.addEventListener('click', () => {
+                toggle.classList.toggle('active');
+                const visibility = toggle.classList.contains('active') ? 'visible' : 'none';
+                layerIds.forEach(layerId => {
+                    map.setLayoutProperty(layerId, 'visibility', visibility);
+                });
+            });
+        }
+
+        map.on('load', () => {
+            setupToggle('toggle-contours', ['contours']);
+            setupToggle('toggle-hillshade', ['hills']);
+            setupToggle('toggle-labels', ['contour-text']);
+        });
+
+        // Camera controls
+        document.getElementById('reset-pitch').addEventListener('click', () => {
+            map.easeTo({ pitch: 60, duration: 1000 });
+        });
+
+        document.getElementById('reset-bearing').addEventListener('click', () => {
+            map.easeTo({ bearing: 0, duration: 1000 });
+        });
+
+        // Fullscreen
+        document.getElementById('fullscreen').addEventListener('click', () => {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen();
+            } else {
+                document.exitFullscreen();
+            }
+        });
+
+        // Initialize slider background
+        const initValue = 1.5;
+        const initPercentage = ((initValue - 0.5) / 2.5) * 100;
+        exaggerationSlider.style.background = `linear-gradient(to right, 
+            hsl(220, 90%, 56%) 0%, 
+            hsl(220, 90%, 56%) ${initPercentage}%, 
+            rgba(255, 255, 255, 0.1) ${initPercentage}%, 
+            rgba(255, 255, 255, 0.1) 100%)`;
+    </script>
+</body>
+
+</html>

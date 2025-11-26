@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang='ja'>
+
+<head>
+    <meta charset="utf-8" />
+    <title>Mapterhorn 3D地形ビューワー</title>
+    <meta name="viewport" content="initial-scale=1,maximum-scale=1,user-scalable=no" />
+    <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+    <link href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css" rel="stylesheet" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./styles/main.css">
+</head>
+
+<body>
+    <div id="map"></div>
+
+    <div class="control-panel">
+        <h2>🗺️ 3D地形コントロール</h2>
+
+        <div class="control-group">
+            <label>マップ情報</label>
+            <div class="map-info">
+                <div class="info-item">
+                    <span class="info-label">ズーム:</span>
+                    <span class="info-value" id="zoom-level">14.0</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">緯度:</span>
+                    <span class="info-value" id="latitude">35.6812</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">経度:</span>
+                    <span class="info-value" id="longitude">139.7671</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>地形の誇張度</label>
+            <div class="slider-container">
+                <input type="range" id="exaggeration" min="0.5" max="3" step="0.1" value="1.5">
+                <span class="slider-value" id="exaggeration-value">1.5x</span>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>レイヤー表示</label>
+            <div class="toggle-group">
+                <div class="toggle-item">
+                    <span>陰影起伏図</span>
+                    <div class="toggle-switch active" id="toggle-hillshade"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>カメラ操作</label>
+            <div class="button-group">
+                <button id="reset-pitch">ピッチリセット</button>
+                <button id="reset-bearing">方位リセット</button>
+                <button class="fullscreen-btn" id="fullscreen">フルスクリーン</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="info-panel">
+        <strong>Mapterhorn 3D地形ビューワー</strong><br>
+        地形データ: <a href="https://mapterhorn.com" target="_blank">Mapterhorn</a><br>
+        マウスドラッグ: 回転 | Ctrl+ドラッグ: 傾斜 | スクロール: ズーム
+    </div>
+
+    <script type="module" src="./scripts/main.js"></script>
+</body>
+
+</html>
